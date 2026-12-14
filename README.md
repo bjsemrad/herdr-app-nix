@@ -4,50 +4,134 @@ Nix flake for [Herdr](https://github.com/herdrdev/herdr-app) and
 [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`), built from
 upstream source (Linux: x86_64, aarch64).
 
+## Try it
+
 ```sh
-nix run .                    # the app, with herdr-core included
-nix run .#hc -- --help       # herdr-core's CLI
-nix build .#herdr-core       # ./result/bin/{herdr-core,hc}
-nix flake update herdr-app herdr-core   # follow upstream master
+nix run github:bjsemrad/herdr-app-nix           # the app, herdr-core included
+nix run github:bjsemrad/herdr-app-nix#hc -- --help
 ```
+
+Already using Herdr on this machine? The window opens on your real setup. To
+try it in isolation, use `HERDR_APP_HOME=$(mktemp -d) nix run ...`.
+
+## Install
+
+Install **one package, `herdr-app`**. It contains the app *and* herdr-core:
+`bin/herdr-app`, `bin/hc` and `bin/herdr-core`. The `hc` you type in a
+terminal is the same core the app runs, so you don't need to install
+`herdr-core` separately.
+
+### 1. Add the flake input
+
+In your system or home-manager flake:
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    herdr.url = "github:bjsemrad/herdr-app-nix";
+    # Optional: build against your nixpkgs instead of this flake's pin
+    # (shares dependencies with your system; this exact combination is untested).
+    # herdr.inputs.nixpkgs.follows = "nixpkgs";
+  };
+
+  outputs = { nixpkgs, herdr, ... }@inputs: {
+    nixosConfigurations.myhost = nixpkgs.lib.nixosSystem {
+      specialArgs = { inherit inputs; };   # makes `inputs` available in modules
+      modules = [ ./configuration.nix ];
+    };
+  };
+}
+```
+
+### 2a. NixOS
+
+```nix
+# configuration.nix
+{ pkgs, inputs, ... }:
+{
+  environment.systemPackages = [
+    inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app
+  ];
+}
+```
+
+### 2b. home-manager
+
+Pass `inputs` through `extraSpecialArgs` (or `specialArgs` when home-manager
+runs as a NixOS module), then:
+
+```nix
+# home.nix
+{ pkgs, inputs, ... }:
+{
+  home.packages = [
+    inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app
+  ];
+}
+```
+
+### Alternative: the overlay
+
+Instead of referring to `inputs.herdr.packages...`, add the overlay. You then
+get `pkgs.herdr-app`, `pkgs.herdr-app-unwrapped` and `pkgs.herdr-core`, built
+against your nixpkgs:
+
+```nix
+{ pkgs, inputs, ... }:
+{
+  nixpkgs.overlays = [ inputs.herdr.overlays.default ];
+  environment.systemPackages = [ pkgs.herdr-app ];   # or home.packages
+}
+```
+
+### 3. Rebuild and launch
+
+Run `nixos-rebuild switch` / `home-manager switch`. Herdr shows up in your
+launcher as **Herdr**, or run `herdr-app`. On first launch the app finds the
+bundled core, so it should not offer to download one.
+
+## Updating
+
+Herdr and herdr-core can't update themselves when Nix installs them. The app's
+self-update is compiled out, and `hc update` refuses a core in `/nix/store`
+("belongs to nix"). Update through Nix instead.
+
+- **To get this flake's latest pins:** in your config, run
+  `nix flake update herdr`, then rebuild.
+- **To follow upstream master directly**, without waiting for this repo, run
+  this in a clone of it: `nix flake update herdr-app herdr-core`.
+
+Your terminals keep running across updates: they live in the core, not in the
+window.
+
+### Pinning a release
+
+Upstream sources are inputs of this flake, so you can pin them from your own
+flake without forking:
+
+```nix
+inputs.herdr.inputs.herdr-app.url =
+  "git+https://github.com/herdrdev/herdr-app?ref=refs/tags/v0.1.21&submodules=1";
+inputs.herdr.inputs.herdr-core.url =
+  "git+https://github.com/herdrdev/herdr-core?ref=refs/tags/v0.1.23&submodules=1";
+```
+
+Keep `submodules=1`: both builds need their `vendor/ghostty` submodule. The app
+needs a core at least as new as its `distribution/core-version`.
 
 ## Packages
 
-| Package               | What it is                                                         |
-| --------------------- | ------------------------------------------------------------------ |
-| `herdr-app` (default) | The app plus herdr-core: `bin/herdr-app`, `bin/hc`, `bin/herdr-core` |
-| `herdr-app-unwrapped` | The app alone: it finds a core on PATH or offers to download one     |
-| `herdr-core`          | Just the core, for machines without the app (e.g. `hc machine add`)  |
+| Package               | What it is                                                            |
+| --------------------- | --------------------------------------------------------------------- |
+| `herdr-app` (default) | The app plus herdr-core: `bin/herdr-app`, `bin/hc`, `bin/herdr-core`  |
+| `herdr-app-unwrapped` | The app alone: it finds a core on PATH or offers to download one      |
+| `herdr-core`          | Just the core, for machines without the app (e.g. `hc machine add`)   |
 
-`herdr-app` is all you need to install. The `hc` it puts on your PATH is the
-same core the app runs. The bundled core is a fallback, not an override: the
-app still prefers `core` in `~/.config/herdr-app/settings.json`, then any other
-`hc` earlier on your PATH, as upstream intends.
-
-`hc update` refuses to replace a core in `/nix/store` ("belongs to nix"):
-update with `nix flake update` instead.
-
-## Using it from another flake
-
-```nix
-inputs.herdr.url = "github:bjsemrad/herdr-app-nix";
-
-# or home.packages; includes hc
-environment.systemPackages = [ inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app ];
-```
-
-Optionally, use the overlay instead. It builds against *your* nixpkgs rather
-than this flake's pin (fewer duplicate store paths), and gives you
-`pkgs.herdr-app`, `pkgs.herdr-app-unwrapped` and `pkgs.herdr-core`:
-
-```nix
-nixpkgs.overlays = [ inputs.herdr.overlays.default ];
-environment.systemPackages = [ pkgs.herdr-app ];
-```
-
-To pin a release instead of master, override the inputs:
-`git+https://github.com/herdrdev/herdr-app?ref=refs/tags/v0.1.21&submodules=1`
-(and the same for herdr-core).
+The bundled core is a fallback, not an override. The app still prefers `core`
+in `~/.config/herdr-app/settings.json`, then any other `hc` earlier on your
+PATH, as upstream intends.
 
 ## How the build works
 
