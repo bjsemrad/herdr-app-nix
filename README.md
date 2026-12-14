@@ -15,14 +15,14 @@ nix flake update herdr-app herdr-core   # follow upstream master
 
 | Package               | What it is                                                         |
 | --------------------- | ------------------------------------------------------------------ |
-| `herdr-app` (default) | The app, with this flake's `herdr-core` at the end of its PATH      |
-| `herdr-app-unwrapped` | The app alone: it finds a core on PATH or offers to download one    |
-| `herdr-core`          | The core: `bin/herdr-core` and `bin/hc`                             |
+| `herdr-app` (default) | The app plus herdr-core: `bin/herdr-app`, `bin/hc`, `bin/herdr-core` |
+| `herdr-app-unwrapped` | The app alone: it finds a core on PATH or offers to download one     |
+| `herdr-core`          | Just the core, for machines without the app (e.g. `hc machine add`)  |
 
-The bundled core is a fallback, not an override. The app still prefers `core`
-in `~/.config/herdr-app/settings.json`, then any `hc` already on your PATH, as
-upstream intends. To use it from a terminal too, install `herdr-core` as well,
-so the `hc` you type is the same one the app runs.
+`herdr-app` is all you need to install. The `hc` it puts on your PATH is the
+same core the app runs. The bundled core is a fallback, not an override: the
+app still prefers `core` in `~/.config/herdr-app/settings.json`, then any other
+`hc` earlier on your PATH, as upstream intends.
 
 `hc update` refuses to replace a core in `/nix/store` ("belongs to nix"):
 update with `nix flake update` instead.
@@ -32,10 +32,8 @@ update with `nix flake update` instead.
 ```nix
 inputs.herdr.url = "github:bjsemrad/herdr-app-nix";
 
-environment.systemPackages = [
-  inputs.herdr.packages.${system}.herdr-app
-  inputs.herdr.packages.${system}.herdr-core
-];
+# or home.packages; includes hc
+environment.systemPackages = [ inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app ];
 ```
 
 Optionally, use the overlay instead. It builds against *your* nixpkgs rather
@@ -44,7 +42,7 @@ than this flake's pin (fewer duplicate store paths), and gives you
 
 ```nix
 nixpkgs.overlays = [ inputs.herdr.overlays.default ];
-environment.systemPackages = [ pkgs.herdr-app pkgs.herdr-core ];
+environment.systemPackages = [ pkgs.herdr-app ];
 ```
 
 To pin a release instead of master, override the inputs:

@@ -100,13 +100,19 @@ rustPlatform.buildRustPackage {
     })
   ];
 
-  # The bundled core goes at the end of PATH: an `hc` the person put on PATH
-  # (or `core` in settings.json) still wins, as the app's lookup intends.
+  # With a bundled core:
+  # - `hc` and `herdr-core` are linked into bin/, so installing this package
+  #   alone puts the CLI in the shell, and it is the same core the app runs.
+  # - The wrapper adds the core at the *end* of PATH, which covers `nix run`.
+  #   An `hc` the person put on PATH (or `core` in settings.json) still wins,
+  #   as the app's lookup intends.
   postFixup = ''
     patchelf --add-rpath ${lib.makeLibraryPath runtimeLibs} $out/bin/herdr-app
   ''
   + lib.optionalString (herdr-core != null) ''
     wrapProgram $out/bin/herdr-app --suffix PATH : ${lib.makeBinPath [ herdr-core ]}
+    ln -s ${herdr-core}/bin/herdr-core $out/bin/herdr-core
+    ln -s ${herdr-core}/bin/hc $out/bin/hc
   '';
 
   passthru = { inherit runtimeLibs zigWrapper herdr-core; };
