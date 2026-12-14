@@ -3,9 +3,9 @@
   stdenv,
   rustPlatform,
   callPackage,
-  writeShellScript,
   src,
-  zig_0_16,
+  # The core the app runs. null: the app finds or downloads one itself.
+  herdr-core ? null,
   pkg-config,
   llvmPackages,
   makeWrapper,
@@ -27,19 +27,9 @@
 let
   cargoToml = lib.importTOML "${src}/Cargo.toml";
 
-  # Zig packages libghostty-vt fetches, prefetched by Nix (ghostty ships this
-  # zon2nix file), so the Zig build in ghostty-sys/build.rs runs offline.
-  zigDeps = callPackage "${src}/vendor/ghostty/build.zig.zon.nix" { zig_0_16 = zig_0_16; };
-
-  # build.rs runs `zig build ...` with fixed flags; this wrapper adds
-  # `--system` so Zig reads the prefetched packages instead of the network.
-  zigWrapper = writeShellScript "zig" ''
-    if [ "$1" = build ]; then
-      shift
-      exec ${lib.getExe zig_0_16} build --system ${zigDeps} -Dcpu=baseline "$@"
-    fi
-    exec ${lib.getExe zig_0_16} "$@"
-  '';
+  # ghostty-sys/build.rs passes an explicit -Dtarget, so Zig builds for the
+  # baseline CPU of that target, not this machine's.
+  zigWrapper = callPackage ./zig-wrapper.nix { } "${src}/vendor/ghostty";
 
   # Loaded at runtime (dlopen) by GPUI / wgpu.
   runtimeLibs = [
@@ -68,8 +58,6 @@ rustPlatform.buildRustPackage {
     allowBuiltinFetchGit = true;
   };
 
-  # zig_0_16 is deliberately not here: its setup hook would replace the
-  # build phase with `zig build`. build.rs finds it through $ZIG instead.
   nativeBuildInputs = [
     pkg-config
     llvmPackages.clang
@@ -112,11 +100,16 @@ rustPlatform.buildRustPackage {
     })
   ];
 
+  # The bundled core goes at the end of PATH: an `hc` the person put on PATH
+  # (or `core` in settings.json) still wins, as the app's lookup intends.
   postFixup = ''
     patchelf --add-rpath ${lib.makeLibraryPath runtimeLibs} $out/bin/herdr-app
+  ''
+  + lib.optionalString (herdr-core != null) ''
+    wrapProgram $out/bin/herdr-app --suffix PATH : ${lib.makeBinPath [ herdr-core ]}
   '';
 
-  passthru = { inherit runtimeLibs zigDeps zigWrapper; };
+  passthru = { inherit runtimeLibs zigWrapper herdr-core; };
 
   meta = {
     description = "Native desktop client of herdr-core: terminals and coding agents that keep running";

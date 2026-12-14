@@ -18,6 +18,24 @@
         "url": "https://github.com/herdrdev/herdr-app"
       }
     },
+    "herdr-core": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797250736,
+        "narHash": "sha256-U9rf52FxZFHIkAM+fNhP1mU1EA5TVCcD8haaD38LR7w=",
+        "ref": "refs/heads/master",
+        "rev": "74d904e41df36f1470cdd4cbf9c8442e0b76064d",
+        "revCount": 292,
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/herdrdev/herdr-core"
+      },
+      "original": {
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/herdrdev/herdr-core"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796840808,
@@ -37,6 +55,7 @@
     "root": {
       "inputs": {
         "herdr-app": "herdr-app",
+        "herdr-core": "herdr-core",
         "nixpkgs": "nixpkgs"
       }
     }
