@@ -57,20 +57,36 @@ In your system or home-manager flake:
 }
 ```
 
-### 2b. home-manager
+### 2b. home-manager (recommended)
 
-Pass `inputs` through `extraSpecialArgs` (or `specialArgs` when home-manager
-runs as a NixOS module), then:
+Import the module and turn it on:
 
 ```nix
 # home.nix
-{ pkgs, inputs, ... }:
+{ inputs, ... }:
 {
-  home.packages = [
-    inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app
-  ];
+  imports = [ inputs.herdr.homeManagerModules.default ];
+
+  programs.herdr-app.enable = true;
 }
 ```
+
+Pass `inputs` through `extraSpecialArgs` (or `specialArgs` when home-manager
+runs as a NixOS module). Or add the module to the `modules` list of your
+`homeManagerConfiguration` / `home-manager.sharedModules` instead of `imports`.
+
+| Option                       | Default                            | What it does                                                                  |
+| ---------------------------- | ---------------------------------- | ----------------------------------------------------------------------------- |
+| `programs.herdr-app.enable`  | `false`                            | Installs Herdr: `herdr-app`, `hc`, `herdr-core`, and the desktop entry        |
+| `programs.herdr-app.package` | this flake's `herdr-app` (with core) | E.g. `inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app-unwrapped` |
+
+There is no `settings` option on purpose. The app edits
+`~/.config/herdr-app/settings.json` itself from its Settings screen, and a
+home-manager-managed file would be read-only. (`homeModules.default` is the
+same module under the newer output name.)
+
+Without the module, `home.packages = [ inputs.herdr.packages.${pkgs.stdenv.hostPlatform.system}.herdr-app ];`
+does the same thing.
 
 ### Alternative: the overlay
 

@@ -42,6 +42,11 @@
         herdr-app-unwrapped = final.herdr-app.override { herdr-core = null; };
       };
 
+      # programs.herdr-app.enable. `homeModules` is the newer name for the
+      # same output; both point at one module.
+      homeManagerModules.default = import ./nix/hm-module.nix self;
+      homeModules.default = self.homeManagerModules.default;
+
       packages = forAllSystems (pkgs: {
         inherit (pkgs) herdr-app herdr-app-unwrapped herdr-core;
         default = pkgs.herdr-app;
