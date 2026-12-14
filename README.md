@@ -32,12 +32,19 @@ update with `nix flake update` instead.
 ```nix
 inputs.herdr.url = "github:bjsemrad/herdr-app-nix";
 
-# overlay: pkgs.herdr-app, pkgs.herdr-app-unwrapped, pkgs.herdr-core
+environment.systemPackages = [
+  inputs.herdr.packages.${system}.herdr-app
+  inputs.herdr.packages.${system}.herdr-core
+];
+```
+
+Optionally, use the overlay instead. It builds against *your* nixpkgs rather
+than this flake's pin (fewer duplicate store paths), and gives you
+`pkgs.herdr-app`, `pkgs.herdr-app-unwrapped` and `pkgs.herdr-core`:
+
+```nix
 nixpkgs.overlays = [ inputs.herdr.overlays.default ];
 environment.systemPackages = [ pkgs.herdr-app pkgs.herdr-core ];
-
-# or directly
-home.packages = [ inputs.herdr.packages.${system}.default ];
 ```
 
 To pin a release instead of master, override the inputs:
