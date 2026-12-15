@@ -43,7 +43,7 @@ rustPlatform.buildRustPackage {
   passthru = { inherit zigWrapper; };
 
   meta = {
-    description = "herdr-core (hc): runs terminals and coding agents that keep running, for Herdr";
+    description = "herdr-core (hc): runs terminals and coding agents that keep running, for Herdr (built from source)";
     homepage = "https://github.com/herdrdev/herdr-core";
     license = lib.licenses.asl20;
     mainProgram = "hc";
